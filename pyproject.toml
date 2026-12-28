@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "demi-inference"
+version = "24.0.0"
+description = "Direct Effects Multiplicative Inference for research using pairwise relationship counts"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["numpy>=1.24", "pandas>=2.0"]
+license = "LicenseRef-GMU-Noncommercial"
+license-files = ["LICENSE", "NOTICE"]
+
+[project.urls]
+Repository = "https://github.com/lybargerlanguagelab/demi"
+Issues = "https://github.com/lybargerlanguagelab/demi/issues"
+
+[project.scripts]
+demi-demo = "demi_demo:main"
+
+[tool.setuptools]
+py-modules = ["demi", "demi_demo"]

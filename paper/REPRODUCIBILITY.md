@@ -1,6 +1,6 @@
 # Reproducibility notes
 
-What the article reports, which file in this repository produced it, and what cannot be rerun from here. Everything in this note concerns the article's algorithm, version 17, which lives in this `paper/` directory. The current algorithm in the repository root (`demi.py`, version 23) scores differently and is not expected to reproduce the article's numbers; `CHANGELOG.md` lists the differences and `examples/synthetic_example.py` shows them side by side.
+What the article reports, which file in this repository produced it, and what cannot be rerun from here. Everything in this note concerns the article's algorithm, version 17, which lives in this `paper/` directory. The current DEMI algorithm is documented in the root README and changelog. Run `python examples/synthetic_example.py` from the repository root for the v17 checks.
 
 ## Two copies of the article's algorithm
 

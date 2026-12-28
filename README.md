@@ -6,26 +6,30 @@ This repository is the code companion to:
 
 > Alemi F, Lin Y, Elyazori H, Franzuela Cardenas V, Ramezani N, Lybarger K. Direct Effects Multiplicative Inference (DEMI): causal prediction from pairwise clinical relationships, applied to antidepressant response. *Journal of Biomedical Informatics*. 2026;105111. https://doi.org/10.1016/j.jbi.2026.105111
 
-## Two versions, and which is which
+## Three versions, and which is which
 
-The article evaluated **version 17**. The lab has kept developing the method, and the current version is **23**, which scores differently (phi-based handling of zero-cell tables, noisy-OR direct effects, chi-square feature selection, and a calibration step in place of the correction factor; see `CHANGELOG.md`). This repository carries both:
+The article evaluated **version 17**. The lab has kept developing the method, and the current version is **24**. See `CHANGELOG.md` for changes between versions.
 
-- `demi.py` in the root is the **current algorithm (v23)**.
+- `demi.py` in the root is the **current algorithm (v24)**. Small targets use signed counts with an optional clustered-Poisson probability. Large targets use noisy-OR direct effects and precomputed temporal scores.
+- The git tag `v23` preserves the **previous release (v23)**, which introduced phi-based handling of zero-cell tables, noisy-OR direct effects, chi-square feature selection, and a calibration step in place of the correction factor.
 - `paper/` holds the **article's algorithm (v17)**: the library, the code that went through peer review, the worked example, and the reproducibility notes. The git tag `v17` also freezes the whole repository as it stood for the article.
 
-To reproduce the paper, use `paper/`. To use DEMI, use `demi.py`.
+To reproduce the paper, use `paper/`. To use DEMI, use `demi.py` and the [v24 usage guide](docs/v24-usage.md).
 
 ## What is here
 
 | Path | What it is |
 |---|---|
-| `demi.py` | The current DEMI algorithm (version 23) as a Python library (NumPy and pandas): odds-ratio rules with phi-based handling of zero cells, noisy-OR direct effects with present, absent, and missing states, feature selection, and `run_demi`, which returns `predict_proba` and `predict_score` functions. No database code. In the lab's deployed system this logic runs inside a service that supplies global temporal scores, hierarchy filtering, and a calibration table from a database; here those are optional inputs, and without them the module orders features locally and reports probabilities as prior log-odds plus score. |
-| `examples/synthetic_example.py` | The paper's synthetic example (Section 3.2) on an in-memory pairwise table. Checks the article's algorithm against every published value, then runs the current algorithm on the same table and prints the two side by side. Needs no database. **Run this first.** |
+| `demi.py` | The current DEMI algorithm (version 24) as a Python library (NumPy and pandas). The `run_demi` entry point returns `predict_proba` and `predict_score` functions. It accepts pairwise counts and can use a configured SQLite source for stored temporal scores. |
+| `demi_demo.py`, `tests/test_v24.py` | Synthetic demo and tests for v24, including the boundary between small and large targets. |
+| [`docs/v24-usage.md`](docs/v24-usage.md) | Installation, expected demo results, and Python examples for using your own pairwise data. |
+| [`.agents/skills/demi-v24/SKILL.md`](.agents/skills/demi-v24/SKILL.md) | Codex workflow for running the local demo and using the v24 package with local research inputs. |
+| `examples/synthetic_example.py` | The paper's synthetic example (Section 3.2) on an in-memory pairwise table. Checks the article's v17 algorithm against the published values. Needs no database. |
 | `paper/demi_v17.py` | The article's algorithm (version 17) as a library. |
 | `paper/demi_as_reviewed.py` | The version 17 code that accompanied the manuscript through peer review (it was part of the supplementary Appendix and was removed before publication so that it is distributed only here, under this license). The code of record for the article's results, kept unchanged for provenance. |
 | `paper/worked_example.ipynb` | The paper's sertraline example (anxiety, major depressive disorder, citalopram non-response) run with `paper/demi_v17.py`, with saved outputs that reproduce the published values. Rerunning it requires authorized access to the study knowledgebase. Its last section reports a known difference in feature ordering between the library's global temporal scores and the article's Equation 8; see `paper/REPRODUCIBILITY.md`. |
 | `paper/REPRODUCIBILITY.md` | What the article reports, which file produced it, what cannot be rerun from this repository, and the known differences between the code files. |
-| `CHANGELOG.md`, `LICENSE`, `NOTICE`, `CITATION.cff`, `requirements.txt` | Version history, license terms, attribution, citation metadata, and Python dependencies. |
+| `CHANGELOG.md`, `LICENSE`, `NOTICE`, `CITATION.cff`, `requirements.txt`, `pyproject.toml` | Version history, license terms, attribution, citation metadata, Python dependencies, and package configuration. |
 
 ## What is not here
 
@@ -35,27 +39,22 @@ To reproduce the paper, use `paper/`. To use DEMI, use `demi.py`.
 
 ## Checking your installation
 
-Requires Python 3.9 or later with NumPy and pandas (`requirements.txt`). Tested with Python 3.10 (NumPy 2.2, pandas 2.3) and Python 3.13 (NumPy 2.5, pandas 3.0).
+Version 24 requires Python 3.10 or later with NumPy and pandas. The installable Python package is named `demi-inference` and is imported as `demi`. Follow the [v24 usage guide](docs/v24-usage.md) to install it from a checkout or a release wheel and run the synthetic demo.
 
-```
-pip install -r requirements.txt
+To check the v17 paper example from the repository root, run:
+
+```bash
+python -m pip install -r requirements.txt
 python examples/synthetic_example.py
 ```
 
-The script builds the 1,000-patient synthetic knowledgebase from the paper and checks the article's algorithm against the published values: temporal order, odds ratios (2.786 and 2.299), total effects (1.024 and 0.832), excess probability (0.075), direct effects (0.962 and 0.832), correction factor (2.288), posterior odds (0.657), and predicted probability (0.397). Every line in that block should read `PASS`. It then prints the current algorithm's values on the same table; those are expected to differ (for example, probability 0.615 instead of 0.397), and the table shows by how much.
+The script builds the 1,000-patient synthetic knowledgebase from the paper and checks the article's algorithm against the published values: temporal order, odds ratios (2.786 and 2.299), total effects (1.024 and 0.832), excess probability (0.075), direct effects (0.962 and 0.832), correction factor (2.288), posterior odds (0.657), and predicted probability (0.397). Every line in that block should read `PASS`.
 
 ## Using the library
 
-```python
-import pandas as pd
-import demi
+The [v24 usage guide](docs/v24-usage.md) shows how to call `run_demi` for both small targets (385 cases or fewer) and large targets (386 or more). Large targets with selected predictors require precomputed temporal scores.
 
-edges = pd.DataFrame(...)   # pairwise rows: see examples/synthetic_example.py for the columns
-result = demi.run_demi(edges, force_outcome=outcome_id, require_global_temporal_order=False)
-probability = result["predict_proba"]({feature_id: 1, ...})
-```
-
-`run_demi` also accepts `global_temporal_order` (precomputed temporal scores), `calibration_table` (the three-anchor calibration used in the deployed system), and `pairwise_block_reader` (a callback that streams pairwise rows for large targets). Without `calibration_table`, probabilities are prior log-odds plus score; with it, the calibrated probability the deployed system returns.
+In Codex, use the [`demi-v24` skill](.agents/skills/demi-v24/SKILL.md) from this checkout to run the demo or work through the same examples with local input files.
 
 ### Input format
 
@@ -70,13 +69,13 @@ Each row of `edges` describes one ordered pair of concepts, a target and a predi
 | `n_no_code_no_target` | neither present (d) |
 | `n_code`, `n_target`, `n_no_target` | marginals: predictor present; target present; target absent |
 | `n_code_before_target`, `n_target_before_code` | precedence counts among patients with both: predictor first; target first |
-| `total_effects`, `total_effects_log` | adjusted odds ratio and its natural log on rows whose target is the outcome; `compute_or_v23_scalar(a, b, c, d)` computes it for the current version, `compute_or_v17_scalar` in `paper/demi_v17.py` for the article's |
+| `total_effects`, `total_effects_log`, `phi` | optional stored statistics that v24 can resolve from the counts when missing |
 
-Rows whose target is the outcome supply total effects and prevalences. Rows whose target is a downstream feature supply the mediation weight and the precedence counts for temporal ordering. `examples/synthetic_example.py` builds a complete table by hand. The input format is the same for both versions.
+Rows whose target is the outcome supply total effects and prevalences. Rows whose target is another feature supply predictor-to-predictor relationships. `demi_demo.py` builds a complete synthetic table for v24, and `examples/synthetic_example.py` builds the paper's table for v17.
 
 ## Versions
 
-Versions are git tags, listed in `CHANGELOG.md` with what changed. `v17` is the version evaluated in the article and the one to cite for reproducing it; `v23` is the current version. Internal version numbers follow the lab's development history, and not every internal version is released here.
+Release versions are recorded with git tags and documented in `CHANGELOG.md`. `v17` is the version evaluated in the article and the one to use for reproducing it. `v23` is the previous release and `v24` is the current algorithm. Internal version numbers follow the lab's development history, and not every internal version is released here.
 
 ## License
 
