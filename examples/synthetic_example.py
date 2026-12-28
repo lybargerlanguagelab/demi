@@ -1,12 +1,8 @@
-"""Synthetic example from Section 3.2 of the DEMI paper, run on both versions.
+"""Reproduce the v17 synthetic example from Section 3.2 of the DEMI paper.
 
 This script needs no database and no All of Us access. It builds the paper's
-small synthetic knowledgebase as an in-memory pairwise table, then:
-
-1. runs the article's algorithm (paper/demi_v17.py) and checks every
-   intermediate value against the numbers printed in the article; and
-2. runs the current algorithm (demi.py, version 23) on the same table and
-   prints its values next to the article's, without expecting them to match.
+small synthetic knowledgebase as an in-memory pairwise table and uses
+paper/demi_v17.py to check the values printed in the article.
 
 Population of 1,000 patients; outcome Y present in 200; feature Z1 present in
 400 and Z2 in 300; 150 patients have both; Z1 precedes Z2 in 140 of them and
@@ -33,8 +29,6 @@ import numpy as np
 import pandas as pd
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-sys.path.insert(0, ROOT)
-import demi as demi_current  # noqa: E402  (version 23)
 
 
 def _load(path, name):
@@ -95,7 +89,7 @@ def build_edges(or_function):
 
 
 # ---------------------------------------------------------------------------
-# 1. The article's algorithm (version 17), checked against the published values
+# The article's algorithm (version 17), checked against the published values
 # ---------------------------------------------------------------------------
 print("== Article's algorithm (paper/demi_v17.py) against Section 3.2 ==")
 edges17 = build_edges(demi_paper.compute_or_v17_scalar)
@@ -139,25 +133,3 @@ if failures:
     print(f"\n{failures} check(s) differ from the published values.")
     sys.exit(1)
 print("\nAll values match Section 3.2 of the article.")
-
-# ---------------------------------------------------------------------------
-# 2. The current algorithm (version 23) on the same table, for comparison
-# ---------------------------------------------------------------------------
-print("\n== Current algorithm (demi.py, version 23) on the same table ==")
-print("Version 23 scores differently (see CHANGELOG.md); no match is expected.")
-edges23 = build_edges(demi_current.compute_or_v23_scalar)
-r23 = demi_current.run_demi(edges23, force_outcome=Y, require_global_temporal_order=False)
-eff = r23["effect_df"].set_index("predictor_int")
-p23 = float(r23["predict_proba"]({Z1: 1, Z2: 1}))
-rows = [
-    ("odds ratio Z1", float(r17["total_or"].loc[Z1]), float(eff.loc[Z1, "or_val"])),
-    ("odds ratio Z2", float(r17["total_or"].loc[Z2]), float(eff.loc[Z2, "or_val"])),
-    ("direct effect Z1 (v23: log OR when Z1 = 1)", float(D.loc[Z1]), float(eff.loc[Z1, "direct_log_or_z1"])),
-    ("direct effect Z2 (v23: log OR when Z2 = 1)", float(D.loc[Z2]), float(eff.loc[Z2, "direct_log_or_z1"])),
-    ("predicted probability, both present", p17, p23),
-]
-print(f"{'':44s} {'v17 (article)':>14s} {'v23':>10s}")
-for label, a, b in rows:
-    print(f"{label:44s} {a:14.4f} {b:10.4f}")
-print(f"\nv23 scoring rule: {r23['scoring_rule']}; probability method: {r23['probability_method']}; "
-      f"calibration: {r23['calibration_status']}")

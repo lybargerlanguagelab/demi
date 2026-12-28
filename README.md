@@ -1,82 +1,95 @@
-# DEMI: Direct Effects Multiplicative Inference
+# DEMI v24
 
-DEMI predicts a binary clinical outcome from pairwise relationships among clinical concepts: co-occurrence counts and temporal-precedence counts aggregated over a population. It does not need patient-level records or a complete feature vector. The method orders a patient's features by population-level precedence, decomposes each feature's total effect on the outcome into direct and indirect (mediated) parts by working backward through that order, and aggregates the direct effects multiplicatively into odds of the outcome.
+Direct Effects Multiplicative Inference (DEMI) is a Python library for research on binary clinical outcomes. It uses population-level pairwise counts to score a history of observed clinical concepts. The synthetic demo runs on a local computer with Python, NumPy, and pandas.
 
-This repository is the code companion to:
+## Quick start
 
-> Alemi F, Lin Y, Elyazori H, Franzuela Cardenas V, Ramezani N, Lybarger K. Direct Effects Multiplicative Inference (DEMI): causal prediction from pairwise clinical relationships, applied to antidepressant response. *Journal of Biomedical Informatics*. 2026;105111. https://doi.org/10.1016/j.jbi.2026.105111
+From a checkout of this repository, use a fresh Python environment and run:
 
-## Two versions, and which is which
+```bash
+python -m pip install .
+python -m demi_demo
+```
 
-The article evaluated **version 17**. The lab has kept developing the method, and the current version is **23**, which scores differently (phi-based handling of zero-cell tables, noisy-OR direct effects, chi-square feature selection, and a calibration step in place of the correction factor; see `CHANGELOG.md`). This repository carries both:
+The same demo is available as the `demi-demo` command after installation. To install a downloaded wheel, pass its local path to `python -m pip install`. The distribution is named `demi-inference` and the Python import is `demi`. Use an isolated environment because an unrelated PyPI distribution also provides an import named `demi`.
 
-- `demi.py` in the root is the **current algorithm (v23)**.
-- `paper/` holds the **article's algorithm (v17)**: the library, the code that went through peer review, the worked example, and the reproducibility notes. The git tag `v17` also freezes the whole repository as it stood for the article.
+The demo generates synthetic pairwise counts in memory and prints two predictions:
 
-To reproduce the paper, use `paper/`. To use DEMI, use `demi.py`.
+| Positive cases | Branch | Score | Probability |
+|---|---|---:|---:|
+| 385 | Signed net count with clustered-Poisson probability | 2.000000 | 0.367062 |
+| 386 | Direct effects with noisy-OR mediation | 2.069469 | 0.772575 |
 
-## What is here
+These values are for the synthetic demo. Clinical use requires separate validation for the intended population, outcome, and setting.
 
-| Path | What it is |
+## Use your own pairwise data
+
+Each directed row describes a predictor and a target. For a target model, include the predictor-to-outcome rows and any relevant predictor-to-predictor rows. A present feature is `1`, a measured-absent feature is `0`, and an omitted feature is unknown.
+
+| Column | Meaning |
 |---|---|
-| `demi.py` | The current DEMI algorithm (version 23) as a Python library (NumPy and pandas): odds-ratio rules with phi-based handling of zero cells, noisy-OR direct effects with present, absent, and missing states, feature selection, and `run_demi`, which returns `predict_proba` and `predict_score` functions. No database code. In the lab's deployed system this logic runs inside a service that supplies global temporal scores, hierarchy filtering, and a calibration table from a database; here those are optional inputs, and without them the module orders features locally and reports probabilities as prior log-odds plus score. |
-| `examples/synthetic_example.py` | The paper's synthetic example (Section 3.2) on an in-memory pairwise table. Checks the article's algorithm against every published value, then runs the current algorithm on the same table and prints the two side by side. Needs no database. **Run this first.** |
-| `paper/demi_v17.py` | The article's algorithm (version 17) as a library. |
-| `paper/demi_as_reviewed.py` | The version 17 code that accompanied the manuscript through peer review (it was part of the supplementary Appendix and was removed before publication so that it is distributed only here, under this license). The code of record for the article's results, kept unchanged for provenance. |
-| `paper/worked_example.ipynb` | The paper's sertraline example (anxiety, major depressive disorder, citalopram non-response) run with `paper/demi_v17.py`, with saved outputs that reproduce the published values. Rerunning it requires authorized access to the study knowledgebase. Its last section reports a known difference in feature ordering between the library's global temporal scores and the article's Equation 8; see `paper/REPRODUCIBILITY.md`. |
-| `paper/REPRODUCIBILITY.md` | What the article reports, which file produced it, what cannot be rerun from this repository, and the known differences between the code files. |
-| `CHANGELOG.md`, `LICENSE`, `NOTICE`, `CITATION.cff`, `requirements.txt` | Version history, license terms, attribution, citation metadata, and Python dependencies. |
+| `target_concept_code_int`, `concept_code_int` | Integer IDs of the row's target and predictor, respectively |
+| `n_code_target`, `n_code_no_target` | Predictor present with and without the target |
+| `n_target_no_code`, `n_no_code_no_target` | Predictor absent with and without the target |
+| `n_code`, `n_target`, `n_no_target` | Marginals consistent with the four cells in that row |
+| `n_code_before_target`, `n_target_before_code` | Optional directed precedence counts among those with both concepts |
+| `phi`, `total_effects`, `total_effects_log` | Optional stored edge statistics. The library computes missing statistics from counts. |
 
-## What is not here
+### Large targets (386 or more cases)
 
-- **The knowledgebase.** The pairwise relationship tables were derived from the NIH All of Us Research Program under its data use agreement and are not distributed with this release. The All of Us data themselves are available only to approved researchers through the Researcher Workbench. We are preparing a reduced version of the knowledgebase that can be shared under All of Us dissemination rules (aggregate counts only, no count below 20) and will post it here, or a pointer to it, when it is cleared. Until then, derived tables may be shared on reasonable request where the data use agreement permits; contact the corresponding author. (Status as of October 2026.)
-- **The Table 3 experiment harness.** The case-control sampling, SAFE/EPV feature selection, split-sample evaluation, AUC computation, and logistic regression comparison ran inside the All of Us Researcher Workbench and are not available outside it. See `paper/REPRODUCIBILITY.md`.
-- **SNOMED CT release files.** The library's hierarchy helpers read a SNOMED CT relationship file that you must obtain under your own SNOMED CT license.
-
-## Checking your installation
-
-Requires Python 3.9 or later with NumPy and pandas (`requirements.txt`). Tested with Python 3.10 (NumPy 2.2, pandas 2.3) and Python 3.13 (NumPy 2.5, pandas 3.0).
-
-```
-pip install -r requirements.txt
-python examples/synthetic_example.py
-```
-
-The script builds the 1,000-patient synthetic knowledgebase from the paper and checks the article's algorithm against the published values: temporal order, odds ratios (2.786 and 2.299), total effects (1.024 and 0.832), excess probability (0.075), direct effects (0.962 and 0.832), correction factor (2.288), posterior odds (0.657), and predicted probability (0.397). Every line in that block should read `PASS`. It then prints the current algorithm's values on the same table; those are expected to differ (for example, probability 0.615 instead of 0.397), and the table shows by how much.
-
-## Using the library
+Supply precomputed temporal scores for the selected predictors, such as Bradley–Terry scores from a matching source population. The model uses those scores to order predictors and applies noisy-OR to estimate direct effects. The patient probability is the sigmoid of `prior_log_odds + score`.
 
 ```python
 import pandas as pd
 import demi
 
-edges = pd.DataFrame(...)   # pairwise rows: see examples/synthetic_example.py for the columns
-result = demi.run_demi(edges, force_outcome=outcome_id, require_global_temporal_order=False)
-probability = result["predict_proba"]({feature_id: 1, ...})
+edges = pd.read_csv("pairwise_edges.csv")
+order = pd.read_csv("temporal_scores.csv").set_index("concept_code_int")["temporal_order"]
+
+model = demi.run_demi(
+    edges,
+    force_outcome=1000,
+    outcome_prior_counts=(386, 900),  # replace with your paired target counts
+    global_temporal_order=order,
+    temporal_order_db_path="",  # use the supplied input directly
+)
+history = {1001: 1, 1002: 0}
+print(model["predict_proba"](history))
+print(model["predict_score"](history))
+print(model["effect_df"])
 ```
 
-`run_demi` also accepts `global_temporal_order` (precomputed temporal scores), `calibration_table` (the three-anchor calibration used in the deployed system), and `pairwise_block_reader` (a callback that streams pairwise rows for large targets). Without `calibration_table`, probabilities are prior log-odds plus score; with it, the calibrated probability the deployed system returns.
+When using an authorized SQLite database, pass its path as `temporal_order_db_path`. The default order table is `demi_temporal_order_optimized`. Supply explicit `outcome_prior_counts=(cases, noncases)` when modeling from a subset of edges or when predictor rows have different denominators.
 
-### Input format
+### Small targets (385 cases or fewer)
 
-Each row of `edges` describes one ordered pair of concepts, a target and a predictor ("code"), with counts of unique patients:
+Small targets use a signed count and need no temporal order. For an experimental clustered-Poisson probability, pass `small_sample_probability=True` and supply the directed predictor-pair rows with a `phi` column as `probability_pairwise_df`; see `demi_demo.py` for a complete example. A missing row in a supplied source contributes zero phi. The absence of a pairwise source is reported as unavailable when clustering requires it.
 
-| Column | Meaning |
+Check `probability_status` and `probability_failure_reason` before using a probability in an analysis. `predict_score` remains available for a signed-count model whose probability cannot be estimated.
+
+## Tests and paper reproduction
+
+```bash
+python -m unittest discover -s tests -v
+python examples/synthetic_example.py
+```
+
+The standalone tests exercise both sides of the v24 cutoff and missing-input behavior. The second command runs the paper's v17 synthetic example and checks the published probability of approximately 0.397.
+
+| Path or tag | Purpose |
 |---|---|
-| `target_concept_code_int`, `concept_code_int` | integer IDs of the target and the predictor |
-| `n_code_target` | predictor present and target present (a) |
-| `n_code_no_target` | predictor present, target absent (b) |
-| `n_target_no_code` | predictor absent, target present (c) |
-| `n_no_code_no_target` | neither present (d) |
-| `n_code`, `n_target`, `n_no_target` | marginals: predictor present; target present; target absent |
-| `n_code_before_target`, `n_target_before_code` | precedence counts among patients with both: predictor first; target first |
-| `total_effects`, `total_effects_log` | adjusted odds ratio and its natural log on rows whose target is the outcome; `compute_or_v23_scalar(a, b, c, d)` computes it for the current version, `compute_or_v17_scalar` in `paper/demi_v17.py` for the article's |
+| `demi.py`, `demi_demo.py` | Standalone v24 algorithm and synthetic quick start |
+| `CHANGELOG.md`, `CITATION.cff` | Version history and citation metadata |
+| `paper/`, tag `v17` | Code and notes for reproducing the Journal of Biomedical Informatics article |
+| Tag `v23` | Previous public algorithm and its examples |
 
-Rows whose target is the outcome supply total effects and prevalences. Rows whose target is a downstream feature supply the mediation weight and the precedence counts for temporal ordering. `examples/synthetic_example.py` builds a complete table by hand. The input format is the same for both versions.
+The article evaluated v17. See [paper reproducibility notes](paper/REPRODUCIBILITY.md) for requirements and the results that can be reproduced with the files here.
 
-## Versions
+> Alemi F, Lin Y, Elyazori H, Franzuela Cardenas V, Ramezani N, Lybarger K. Direct Effects Multiplicative Inference (DEMI): causal prediction from pairwise clinical relationships, applied to antidepressant response. *Journal of Biomedical Informatics*. 2026;105111. https://doi.org/10.1016/j.jbi.2026.105111
 
-Versions are git tags, listed in `CHANGELOG.md` with what changed. `v17` is the version evaluated in the article and the one to cite for reproducing it; `v23` is the current version. Internal version numbers follow the lab's development history, and not every internal version is released here.
+## Data access
+
+The package includes synthetic examples only. The All of Us study knowledgebase, participant data, derived study tables, and SNOMED CT release files require separate authorization. For access requirements and the paper's rerun limitations, see [paper reproducibility notes](paper/REPRODUCIBILITY.md).
 
 ## License
 

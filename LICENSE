@@ -3,7 +3,8 @@ LICENSE SCOPE
 The George Mason University Noncommercial Use License reproduced below applies to
 the software in this repository: demi.py, paper/demi_v17.py,
 paper/demi_as_reviewed.py, examples/synthetic_example.py, and the code cells
-of paper/worked_example.ipynb.
+of paper/worked_example.ipynb. The same terms cover the v24 demo
+(demi_demo.py), standalone tests, and package build files.
 
 The Licensed Material does not include All of Us Research Program participant
 data, derived pairwise relationship tables, database contents, SNOMED CT release

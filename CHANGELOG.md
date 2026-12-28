@@ -2,9 +2,26 @@
 
 Versions are git tags on this repository. Internal version numbers follow the lab's development history; not every internal version is released here.
 
+## v24 (unreleased)
+
+- The standalone package adds installation metadata and a synthetic demo for
+  both branches. It can run in memory and accepts a caller-configured SQLite
+  source for stored temporal scores.
+- Targets with fewer than 386 positive cases use a signed net-count score.
+  The optional clustered-Poisson model converts evidence to a probability
+  when its required inputs are available. It is enabled explicitly in the demo.
+- Targets with at least 386 positive cases use three-state direct-effect
+  scoring with noisy-OR mediation. Probability is the sigmoid of target prior
+  log-odds plus the score. Precomputed temporal scores are required when the
+  model has selected predictors.
+- The library accepts optional stored v6 edge statistics with per-value
+  count-based fallback. Explicit target prior counts support consistent
+  scoring when the input contains only a subset of edges.
+- The v17 paper reproduction files and historical tags remain available.
+
 ## v23 (2026-10-23)
 
-The current algorithm, as used in the lab's deployed system, extracted as a standalone library (`demi.py`). Same input format as v17. Changes relative to v17:
+The algorithm used in the lab's deployed system at the time, extracted as a standalone library (`demi.py`). Same input format as v17. Changes relative to v17:
 
 - **Odds ratios.** Tables with no zero cells keep the article's rules (raw odds ratio for large samples, the Table 2 cross-ratio rule for small ones), so the synthetic example gives 2.786 and 2.299 under both versions. Tables with a zero cell no longer use the Table 2 add-one formulas: in large samples the log odds ratio is derived from the phi coefficient (`compute_or_v23_scalar`), and in small samples a zero-cell table contributes only its direction. "Small" is now decided per target (fewer than 53 outcome-positive cases) rather than per feature (a + b or a + c below 30).
 - **Direct effects.** The backward recursion that subtracted mediated effects within each sign group is replaced by a noisy-OR formulation with three states per predictor (present, absent, missing), giving a log odds ratio for presence (D1) and for absence (D0) rather than one direct effect. On the synthetic example, Z1's direct effect is 1.024 (v23) versus 0.962 (v17), since the noisy-OR step removes much less of the mediated path.
