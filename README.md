@@ -75,7 +75,7 @@ Rows whose target is the outcome supply total effects and prevalences. Rows whos
 
 ## Versions
 
-Release versions are recorded with git tags and documented in `CHANGELOG.md`. `v17` is the version evaluated in the article and the one to use for reproducing it. `v23` is the previous release and v24 is the current algorithm. Internal version numbers follow the lab's development history, and not every internal version is released here.
+Release versions are recorded with git tags and documented in `CHANGELOG.md`. `v17` is the version evaluated in the article and the one to use for reproducing it. `v23` is the previous release and `v24` is the current algorithm. Internal version numbers follow the lab's development history, and not every internal version is released here.
 
 ## License
 
